@@ -1,0 +1,5 @@
+[baseline fold=1] Original features; no GE
+[fold01_run001_seed0001] mse / rbf / global
+[fold01_run002_seed0002] mse / rbf / global
+[fold01_run003_seed0003] mse / rbf / global
+[fold01_run004_seed0004] mse / rbf / global

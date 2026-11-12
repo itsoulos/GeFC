@@ -1,0 +1,149 @@
+#include <MLMODELS/rbf_model.h>
+#include <MLMODELS/rbfsolver.h>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <new>
+#include <stdexcept>
+#include <vector>
+
+namespace {
+constexpr double kFailure=1e100;
+bool safeProduct(size_t a,size_t b) {
+    return b==0 || a<=std::vector<double>().max_size()/b;
+}
+}
+
+Rbf::Rbf(Mapper *m):Model(m) { weight.resize(0); }
+
+bool Rbf::prepareBuffers(int hidden,int outputs) {
+    const size_t h=static_cast<size_t>(hidden), d=static_cast<size_t>(pattern_dimension);
+    const size_t n=static_cast<size_t>(xpoint.size());
+    const size_t o=static_cast<size_t>(outputs);
+    if(hidden<=0 || outputs<=0 || pattern_dimension<=0 || n==0 ||
+       !safeProduct(h,d) || !safeProduct(n,d) || !safeProduct(h,o)) return false;
+    centers.resize(h*d);
+    variances.resize(h*d);
+    weights.resize(h*o);
+    input.resize(n*d);
+    return true;
+}
+
+bool Rbf::preparePatterns(std::vector<double>& targets,int outputs) {
+    const size_t n=static_cast<size_t>(xpoint.size());
+    if(!safeProduct(n,static_cast<size_t>(outputs)) || ypoint.size()!=xpoint.size() ||
+       origx.size()!=xpoint.size()) return false;
+    targets.resize(n*static_cast<size_t>(outputs));
+    for(size_t i=0;i<n;++i) {
+        if(!mapper->map(origx[i],xpoint[i])) return false;
+        if(xpoint[i].size()!=static_cast<size_t>(pattern_dimension)) return false;
+        for(int j=0;j<pattern_dimension;++j) {
+            const double v=xpoint[i][j];
+            if(!std::isfinite(v) || std::fabs(v)>=1e10) return false;
+            input[i*static_cast<size_t>(pattern_dimension)+j]=v;
+        }
+        if(!std::isfinite(ypoint[i])) return false;
+        if(outputs==1) targets[i]=ypoint[i];
+        else {
+            targets[2*i]=ypoint[i]>0?0.0:1.0;
+            targets[2*i+1]=ypoint[i]>0?1.0:0.0;
+        }
+    }
+    return true;
+}
+
+double Rbf::train1() {
+    trained=false;
+#ifdef CLASS
+    const int noutput=2;
+#else
+    const int noutput=1;
+#endif
+    try {
+        if(!prepareBuffers(num_weights,noutput)) return kFailure;
+        std::vector<double> targets;
+        if(!preparePatterns(targets,noutput)) return kFailure;
+        weight.resize(num_weights*noutput);
+        setDimension(num_weights*noutput);
+        Kmeans(input.data(),centers.data(),variances.data(),
+               static_cast<int>(xpoint.size()),pattern_dimension,num_weights);
+        if(train_rbf(pattern_dimension,num_weights,noutput,static_cast<int>(xpoint.size()),
+                     centers.data(),variances.data(),weights.data(),input.data(),targets.data(),widthMode)!=0)
+            return kFailure;
+        expCount=violCount=0;
+        for(int i=0;i<num_weights*noutput;++i) weight[i]=weights[i];
+        trained=true;
+#ifdef CLASS
+        double loss=0.0;
+        for(size_t i=0;i<xpoint.size();++i) {
+            double predicted[2]={0,0};
+            if(create_rbf(pattern_dimension,num_weights,noutput,centers.data(),variances.data(),
+                          weights.data(),input.data()+i*static_cast<size_t>(pattern_dimension),
+                          predicted,expCount,violCount,widthMode)!=0) {trained=false;return kFailure;}
+            for(int o=0;o<2;++o) loss+=std::pow(predicted[o]-targets[2*i+o],2.0);
+        }
+        return std::isfinite(loss)?loss:kFailure;
+#else
+        const double loss=trainClassError();
+        return std::isfinite(loss)?loss:kFailure;
+#endif
+    } catch(const std::bad_alloc&) {trained=false;return kFailure;}
+      catch(const std::length_error&) {trained=false;return kFailure;}
+}
+
+double Rbf::setWeightValuesFromPattern(double *pattern,int size) {
+    trained=false;
+    if(!pattern || size<=0 || size%2!=0) return kFailure;
+    int count=0;
+    for(int i=0;i<size/2;++i) {
+        if(!std::isfinite(pattern[i])) return kFailure;
+        if(std::fabs(pattern[i])>0.5) ++count;
+    }
+    if(count==0) return kFailure;
+    num_weights=count;
+    try {
+        if(!prepareBuffers(num_weights,1)) return kFailure;
+        std::vector<double> targets;
+        if(!preparePatterns(targets,1)) return kFailure;
+        weight.resize(num_weights);
+        setDimension(num_weights);
+        // Preserve existing semantics: selected entries in the first half.
+        // train_rbf overwrites these provisional weights, as in the original.
+        int pos=0;
+        for(int i=0;i<size/2;++i)
+            if(std::fabs(pattern[i])>0.5) weights[pos++]=pattern[2*i];
+        Kmeans(input.data(),centers.data(),variances.data(),
+               static_cast<int>(xpoint.size()),pattern_dimension,num_weights);
+        if(train_rbf(pattern_dimension,num_weights,1,static_cast<int>(xpoint.size()),
+                     centers.data(),variances.data(),weights.data(),input.data(),targets.data(),widthMode)!=0)
+            return kFailure;
+        for(int i=0;i<num_weights;++i) weight[i]=weights[i];
+        trained=true;
+        const double v=funmin(weight);
+        return std::isfinite(v)?v:kFailure;
+    } catch(const std::bad_alloc&) {trained=false;return kFailure;}
+      catch(const std::length_error&) {trained=false;return kFailure;}
+}
+
+double Rbf::train2() { return train1(); }
+
+double Rbf::output(Matrix x) {
+    if(!trained || static_cast<int>(x.size())!=pattern_dimension ||
+       num_weights<=0 || centers.empty() || variances.empty() || weights.empty()) return kFailure;
+#ifdef CLASS
+    constexpr int noutput=2;
+#else
+    constexpr int noutput=1;
+#endif
+    for(double v:x) if(!std::isfinite(v)) return kFailure;
+    double result[noutput]={};
+    if(create_rbf(pattern_dimension,num_weights,noutput,centers.data(),variances.data(),
+                  weights.data(),x.data(),result,expCount,violCount,widthMode)!=0) return kFailure;
+#ifndef CLASS
+    return result[0];
+#else
+    return result[0]>result[1]?0.0:1.0;
+#endif
+}
+
+void Rbf::getDeriv(Matrix,Matrix &) {}

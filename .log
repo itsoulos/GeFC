@@ -1,0 +1,30 @@
+[baseline fold=1] Original features; no GE
+[baseline fold=2] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 397481 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold02/gefc.log
+[baseline fold=3] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398155 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold03/gefc.log
+[baseline fold=4] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398163 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold04/gefc.log
+[baseline fold=5] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398170 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold05/gefc.log
+[baseline fold=6] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398176 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold06/gefc.log
+[baseline fold=7] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398183 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold07/gefc.log
+[baseline fold=8] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398190 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold08/gefc.log
+[baseline fold=9] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398197 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold09/gefc.log
+[baseline fold=10] Original features; no GE
+./runmodel_gefc.sh: γραμμή 206: 398205 Σκοτώθηκε         "$exe" "--data_dir=/" "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" "--baseline_only=1" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" "--eval_neural_scale=$eval_neural_scale" "--eval_task=$eval_task" "--rbf-width=$rbf_width" "--eval_prefix=$baseprefix" > "$basefolder/gefc.log" 2>&1
+BASELINE FAILED: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/baseline/fold10/gefc.log
+Finished baseline-only: 10 fold(s), NO GE runs; failures=9
+Index: /home/sheridan/Desktop/ERGASIES/GeFC/results/pir/original_only_fix24/index.tsv
