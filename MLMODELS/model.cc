@@ -551,9 +551,9 @@ ClassificationReport Model::evaluateTest(char *filename)
         size_t a=k;
         for (size_t j=0;j<k;++j) if (fabs(nclass[j]-truth)<1e-5) {a=j;break;}
         if (a==k) {fclose(fp); return ClassificationReport();}
-        mapper->map(raw,mapped);
+        if(!mapper->map(raw,mapped)) {fclose(fp); return ClassificationReport();}
         double y=output(mapped);
-        if (!std::isfinite(y)) {fclose(fp);return ClassificationReport();}
+        if (!std::isfinite(y) || (onehot && classIndex(y)<0)) {fclose(fp);return ClassificationReport();}
         size_t b=0;
         double best=fabs(nclass[0]-y);
         for (size_t j=1;j<k;++j) {
@@ -706,6 +706,16 @@ double Model::scoreLabels(const std::vector<double> &truth, const std::vector<do
 
 double Model::classificationFitness(const std::string &mode)
 {
+    if(onehot && mode=="mse") {
+        if(xpoint.empty() || nclass.empty()) return 1e100;
+        double sum=0;
+        for(size_t i=0;i<xpoint.size();++i) {
+            Matrix scores=classScores(xpoint[i]); int c=classIndex(ypoint[i]);
+            if(c<0 || scores.size()!=nclass.size()) return 1e100;
+            for(size_t j=0;j<scores.size();++j) { double e=scores[j]-(int(j)==c); sum+=e*e; }
+        }
+        return std::isfinite(sum)?sum/xpoint.size()/nclass.size():1e100;
+    }
     // Continuous-output training MSE; no class rounding.
     if(mode=="mse") {
         if(xpoint.empty() || xpoint.size()!=ypoint.size()) return 1e100;

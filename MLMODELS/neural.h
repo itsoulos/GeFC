@@ -3,6 +3,9 @@
 # include <MLMODELS/model.h>
 class Neural :public Model
 {
+    Matrix classScores(Matrix x) override;
+    double trainOneHot(int iters);
+    double oneHotObjective(const Matrix &x, Matrix *g);
     bool featureScalingEnabled = false;
     bool featureScalingReady = false;
     Matrix featureMean, featureScale;
@@ -10,6 +13,8 @@ class Neural :public Model
     bool fitFeatureScaling();
 	public:
 		Neural(Mapper *m);
+        double funmin(Matrix x) override;
+        void granal(Matrix x,Matrix &g) override;
         void setFeatureScaling(bool enabled);
 		double	countViolate(double limit);
 		virtual double train1();

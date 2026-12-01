@@ -18,7 +18,9 @@ NNprogram::NNprogram(int type,int pdimension,char *filename)
 	pattern_dimension = pdimension;
 	program = new Cprogram(d,pdimension);
 	setStartSymbol(program->getStartSymbol());
-	model->readPatterns(filename);
+	extern bool class_onehot;
+    model->setOneHot(class_onehot && type!=MODEL_KNN);
+    model->readPatterns(filename);
 	pstring.resize(pattern_dimension);
 	pgenome.resize(0);
 }

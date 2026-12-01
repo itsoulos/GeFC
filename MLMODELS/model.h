@@ -29,6 +29,9 @@ class Model :public Problem
 {
 	protected:
 		int    isvalidation;
+        bool onehot=false;
+        virtual Matrix classScores(Matrix x) { return {}; }
+        int classIndex(double y) const { for(size_t i=0;i<nclass.size();++i) if(fabs(nclass[i]-y)<1e-5) return i; return -1; }
 		Matrix 	weight;
 		int	num_weights;
 		int	pattern_dimension;
@@ -42,6 +45,7 @@ class Model :public Problem
 	public:
 
 		Mapper	*mapper;
+        void setOneHot(bool enabled) { onehot=enabled; }
 		Model(Mapper *m);
 		void	setPatternDimension(int d);
 		void	setNumOfWeights(int w);

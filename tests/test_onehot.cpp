@@ -1,0 +1,7 @@
+#include <MLMODELS/neural.h>
+#include <MLMODELS/rbf_model.h>
+#include <cassert>
+#include <cstdio>
+#include <cmath>
+class TestNeural: public Neural { public: using Neural::Neural; void setup(){nclass={-4,2,9}; num_weights=2; pattern_dimension=2; xpoint={{0,1},{1,0},{1,1}}; ypoint={-4,2,9};} };
+int main(){Mapper m(2); m.setExpr({"x1","x2"}); TestNeural n(&m); n.setup(); n.setOneHot(true); Matrix w(15,.1),g; n.granal(w,g); for(size_t j=0;j<w.size();++j){Matrix a=w,b=w;a[j]+=1e-6;b[j]-=1e-6; assert(std::fabs((n.funmin(a)-n.funmin(b))/2e-6-g[j])<1e-7);} puts("MLP gradient OK"); FILE *f=fopen("/tmp/gefc_onehot_test.train","w"); fprintf(f,"2\n12\n"); for(int i=0;i<12;++i) fprintf(f,"%g %g %d\n",double(i/4)*4+.1*(i%4),double(i/4)*2+.1*(i%4),i/4*7-4); fclose(f); char file[]="/tmp/gefc_onehot_test.train"; for(int b=0;b<2;++b){Rbf r(&m);r.setOneHot(true);r.readPatterns(file);r.setPatternDimension(2);r.setNumOfWeights(3);if(b)r.enableBfgs(20,1e-6,0);srand48(1);double v=r.train2();assert(std::isfinite(v)&&v<1e100);auto rep=r.evaluateTest(file);assert(rep.valid&&rep.accuracy>.8);printf("RBF bfgs=%d accuracy=%g mse=%g\n",b,rep.accuracy,v);} Neural nn(&m);nn.setOneHot(true);nn.readPatterns(file);nn.setPatternDimension(2);nn.setNumOfWeights(4);srand48(1);assert(nn.train2()<1e100);auto rep=nn.evaluateTest(file);assert(rep.valid&&rep.accuracy>.8);printf("MLP accuracy=%g\n",rep.accuracy);remove(file);}

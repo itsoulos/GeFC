@@ -9,6 +9,8 @@ private:
     std::vector<double> input, centers, variances, weights;
     int expCount=0, violCount=0;
     bool trained=false;
+    int outputCount=1;
+    Matrix classScores(Matrix x) override;
     bool bfgs=false; int bfgsIters=200; double bfgsTol=1e-6,bfgsLambda=0;
     RbfWidthMode widthMode=RbfWidthMode::Global;
     bool prepareBuffers(int hidden, int outputs);

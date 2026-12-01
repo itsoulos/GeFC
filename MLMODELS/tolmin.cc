@@ -2136,7 +2136,7 @@ double tolmin(Matrix &x,MinInfo &Info)
 	double par[n];
 	long iprint=0;
 	long info=0;
-	double *w=new double[12*n+n*n*n];
+	double *w=new double[12*n+n*n];
 	
 
 	int save=Info.fevals;

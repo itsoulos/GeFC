@@ -16,6 +16,7 @@
 using namespace std;
 int random_seed=1;
 std::string fitness_mode="legacy";
+bool class_onehot=false;
 double diversity_lambda=0.1;
 
 ParameterList   params;
@@ -65,6 +66,8 @@ void makeParams()
     params.addParam(Parameter("rbf_bfgs_tol",1e-6,1e-12,1.0,"BFGS gradient tolerance"));
     params.addParam(Parameter("rbf_bfgs_lambda",0.0,0.0,1000.0,"BFGS output weight penalty"));
     params.addParam(Parameter("eval_runs",30,1,1000,"Evaluation repetitions per classifier"));
+    QStringList encodings; encodings << "scalar" << "onehot";
+    params.addParam(Parameter("class_encoding","scalar",encodings,"Class output encoding"));
     params.addParam(Parameter("eval_weights",10,1,1000,"Hidden units (MLP/RBF) or neighbors (KNN)"));
     QStringList neuralScaleModes;
     neuralScaleModes << "none" << "zscore";
@@ -219,6 +222,7 @@ void testFeatures(Mapper *evaluationMapper,int evaluationDimension)
             if(modelIndex==3) rbf->enableBfgs(params.getParam("rbf_bfgs_maxiters").getValue().toInt(),params.getParam("rbf_bfgs_tol").getValue().toDouble(),params.getParam("rbf_bfgs_lambda").getValue().toDouble());
             model=rbf;
         } else model=new KNN(evaluationMapper);
+        model->setOneHot(class_onehot && modelIndex!=2);
         model->readPatterns(train_file);
         model->setPatternDimension(evaluationDimension);
         const int effectiveWeights=(modelIndex==2) ? std::min(weights,model->getNumPatterns()-1) : weights;
@@ -442,6 +446,8 @@ int main(int argc,char **argv)
     setlocale(LC_ALL,"C");
     init();
     parseCmdLine(app.arguments());
+    class_onehot=params.getParam("class_encoding").getValue()=="onehot";
+    if(class_onehot && params.getParam("eval_task").getValue()=="regression") { fprintf(stderr,"Onehot requires classification\n"); return 2; }
     if(params.getParam("baseline_only").getValue().toInt()==1) {
         checkDataFiles();
         const QString base=params.getParam("data_dir").getValue();

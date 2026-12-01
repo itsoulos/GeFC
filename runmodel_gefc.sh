@@ -39,6 +39,7 @@ Options:
   --rbf-bfgs-tol X        default 1e-6
   --rbf-bfgs-lambda X     default 0
   --eval-runs N          Evaluation repetitions (default 30)
+  --class-encoding MODE  scalar or onehot (default scalar)
   --eval-weights N       Evaluation hidden units / neighbors (default 10)
   --eval-neural-scale M  none or zscore (default none; final Neural only)
   --eval-task T          classification or regression (default classification)
@@ -59,6 +60,7 @@ selection_rate=0.1 mutation_rate=0.05 create_model=rbf fitness=legacy rbf_width=
 fc_method=standard fc_refinement=no fc_error_alpha=1.0
 diversity_lambda=0.1
 eval_rbf_bfgs=no rbf_bfgs_maxiters=200 rbf_bfgs_tol=1e-6 rbf_bfgs_lambda=0
+class_encoding=scalar
 eval_runs=30 eval_weights=10 eval_neural_scale=none eval_task=classification baseline=yes baseline_only=no
 
 while (($#)); do
@@ -78,7 +80,7 @@ while (($#)); do
     --fc-method) fc_method=$val;; --fc-refinement) fc_refinement=$val;; --fc-error-alpha) fc_error_alpha=$val;;
     --diversity-lambda) diversity_lambda=$val;; --create-model) create_model=$val;; --fitness) fitness=$val;;
     --eval-rbf-bfgs) eval_rbf_bfgs=$val;; --rbf-bfgs-maxiters) rbf_bfgs_maxiters=$val;; --rbf-bfgs-tol) rbf_bfgs_tol=$val;; --rbf-bfgs-lambda) rbf_bfgs_lambda=$val;;
-    --rbf-width) rbf_width=$val;; --eval-runs) eval_runs=$val;; --eval-weights) eval_weights=$val;; --eval-neural-scale) eval_neural_scale=$val;; --eval-task) eval_task=$val;; --baseline) baseline=$val;; --baseline-only) baseline_only=$val;;
+    --rbf-width) rbf_width=$val;; --class-encoding) class_encoding=$val;; --eval-runs) eval_runs=$val;; --eval-weights) eval_weights=$val;; --eval-neural-scale) eval_neural_scale=$val;; --eval-task) eval_task=$val;; --baseline) baseline=$val;; --baseline-only) baseline_only=$val;;
     *) echo "Unknown option: $key" >&2; exit 2 ;;
   esac
 done
@@ -107,6 +109,8 @@ case $fc_refinement in yes|no);; *) exit 2;; esac
 [[ $fc_error_alpha =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v x="$fc_error_alpha" 'BEGIN {exit !(x>=0 && x<=1000)}' || exit 2
 if [[ $fc_method == error_guided && ( $eval_task != classification || $fitness != error || $create_model == knn ) ]]; then echo 'error_guided requires classification, error fitness and RBF or neural' >&2; exit 2; fi
 fc_refinement_int=0; if [[ $fc_refinement == yes ]]; then fc_refinement_int=1; fi
+case $class_encoding in scalar|onehot);; *) echo "Invalid class encoding" >&2; exit 2;; esac
+if [[ $class_encoding == onehot && $eval_task == regression ]]; then echo "Onehot requires classification" >&2; exit 2; fi
 case $fitness in legacy|mse|error|balanced_error|macro_precision|macro_recall|macro_f1|weighted_f1|gmean|mcc|fisher|fisher_diversity|mse_diversity|macro_f1_diversity);; *) echo 'Invalid --fitness' >&2; exit 2;; esac
 
 [[ $diversity_lambda =~ ^[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$ ]] && awk -v x="$diversity_lambda" 'BEGIN {exit !(x>=0 && x<=1000)}' || exit 2
@@ -159,6 +163,7 @@ if [[ -z $results_dir ]]; then
   if [[ $eval_task == regression ]]; then results_dir="${results_dir}/regression"; fi
   if [[ $eval_rbf_bfgs == yes ]]; then results_dir="${results_dir}/rbf_bfgs"; fi
   if [[ $fc_method != standard ]]; then results_dir="${results_dir}/${fc_method}_f${features}_refine_${fc_refinement}"; fi
+  if [[ $class_encoding == onehot ]]; then results_dir="${results_dir}/onehot"; fi
   if [[ $baseline_only == yes ]]; then results_dir="${results_dir}/baseline_only"; fi
 fi
 if [[ -e $results_dir/index.tsv ]]; then
@@ -177,6 +182,7 @@ index="$results_dir/index.tsv"
 # Store the experiment configuration alongside the index for auditability.
 printf 'dataset=%s\nfitness=%s\nrbf_width=%s\ncreate_model=%s\nfolds=%s\nruns=%s\nfeatures=%s\nchromosomes=%s\ngenerations=%s\neval_neural_scale=%s\nbaseline=%s\nbaseline_only=%s\neval_task=%s\n' \
   "${dataset:-custom}" "$fitness" "$rbf_width" "$create_model" "$folds" "$runs" "$features" "$chromosomes" "$generations" "$eval_neural_scale" "$baseline" "$baseline_only" "$eval_task" > "$results_dir/config.txt"
+printf 'class_encoding=%s\neval_weights=%s\nweights=%s\n' "$class_encoding" "$eval_weights" "$weights" >> "$results_dir/config.txt"
 printf 'fc_method=%s\nfc_refinement=%s\nfc_error_alpha=%s\n' "$fc_method" "$fc_refinement" "$fc_error_alpha" >> "$results_dir/config.txt"
 printf 'diversity_lambda=%s\n' "$diversity_lambda" >> "$results_dir/config.txt"
 printf 'eval_rbf_bfgs=%s\nrbf_bfgs_maxiters=%s\nrbf_bfgs_tol=%s\nrbf_bfgs_lambda=%s\n' "$eval_rbf_bfgs" "$rbf_bfgs_maxiters" "$rbf_bfgs_tol" "$rbf_bfgs_lambda" >> "$results_dir/config.txt"
@@ -193,7 +199,7 @@ for ((fi=0;fi<${#trains[@]};fi++)); do
       "--data_dir=/" \
       "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" \
       "--baseline_only=1" \
-      "--eval_rbf_bfgs=$bfgs_flag" "--rbf_bfgs_maxiters=$rbf_bfgs_maxiters" "--rbf_bfgs_tol=$rbf_bfgs_tol" "--rbf_bfgs_lambda=$rbf_bfgs_lambda" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
+      "--class_encoding=$class_encoding" "--eval_rbf_bfgs=$bfgs_flag" "--rbf_bfgs_maxiters=$rbf_bfgs_maxiters" "--rbf_bfgs_tol=$rbf_bfgs_tol" "--rbf_bfgs_lambda=$rbf_bfgs_lambda" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
       "--eval_neural_scale=$eval_neural_scale" \
       "--eval_task=$eval_task" "--rbf-width=$rbf_width" \
       "--eval_prefix=$baseprefix" >"$basefolder/gefc.log" 2>&1; then
@@ -218,7 +224,7 @@ for ((fi=0;fi<${#trains[@]};fi++)); do
       "--selection_rate=$selection_rate" "--mutation_rate=$mutation_rate" \
       "--fc_method=$fc_method" "--fc_refinement=$fc_refinement_int" "--fc_error_alpha=$fc_error_alpha" "--create_model=$create_model" "--fitness=$fitness" "--diversity_lambda=$diversity_lambda" \
       "--rbf-width=$rbf_width" "--seed=$current_seed" \
-      "--eval_rbf_bfgs=$bfgs_flag" "--rbf_bfgs_maxiters=$rbf_bfgs_maxiters" "--rbf_bfgs_tol=$rbf_bfgs_tol" "--rbf_bfgs_lambda=$rbf_bfgs_lambda" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
+      "--class_encoding=$class_encoding" "--eval_rbf_bfgs=$bfgs_flag" "--rbf_bfgs_maxiters=$rbf_bfgs_maxiters" "--rbf_bfgs_tol=$rbf_bfgs_tol" "--rbf_bfgs_lambda=$rbf_bfgs_lambda" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
       "--eval_neural_scale=$eval_neural_scale" \
       "--eval_task=$eval_task" \
       "--eval_prefix=$prefix" >"$log" 2>&1; then

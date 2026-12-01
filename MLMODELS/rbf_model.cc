@@ -44,7 +44,8 @@ bool Rbf::preparePatterns(std::vector<double>& targets,int outputs) {
             input[i*static_cast<size_t>(pattern_dimension)+j]=v;
         }
         if(!std::isfinite(ypoint[i])) return false;
-        if(outputs==1) targets[i]=ypoint[i];
+        if(onehot) { int c=classIndex(ypoint[i]); if(c<0) return false; for(int j=0;j<outputs;++j) targets[i*outputs+j]=(j==c); }
+        else if(outputs==1) targets[i]=ypoint[i];
         else {
             targets[2*i]=ypoint[i]>0?0.0:1.0;
             targets[2*i+1]=ypoint[i]>0?1.0:0.0;
@@ -58,8 +59,9 @@ double Rbf::train1() {
 #ifdef CLASS
     const int noutput=2;
 #else
-    const int noutput=1;
+    const int noutput=onehot?int(nclass.size()):1;
 #endif
+    outputCount=noutput;
     try {
         if(!prepareBuffers(num_weights,noutput)) return kFailure;
         std::vector<double> targets;
@@ -75,6 +77,7 @@ double Rbf::train1() {
         expCount=violCount=0;
         for(int i=0;i<num_weights*noutput;++i) weight[i]=weights[i];
         trained=true;
+        if(onehot) return classificationFitness("mse");
         if(bfgs) { double loss=0; for(size_t i=0;i<xpoint.size();++i) { double e=output(xpoint[i])-ypoint[i]; loss+=e*e; } return std::isfinite(loss)?loss:kFailure; }
 #ifdef CLASS
         double loss=0.0;
@@ -95,7 +98,8 @@ double Rbf::train1() {
 }
 
 double Rbf::setWeightValuesFromPattern(double *pattern,int size) {
-    trained=false;
+    trained=false; outputCount=1;
+    if(onehot) return kFailure;
     if(!pattern || size<=0 || size%2!=0) return kFailure;
     int count=0;
     for(int i=0;i<size/2;++i) {
@@ -130,22 +134,20 @@ double Rbf::setWeightValuesFromPattern(double *pattern,int size) {
 
 double Rbf::train2() { return train1(); }
 
+Matrix Rbf::classScores(Matrix x) {
+    if(!trained || int(x.size())!=pattern_dimension || num_weights<=0 || centers.empty() || variances.empty() || weights.empty()) return {};
+    for(double v:x) if(!std::isfinite(v)) return {};
+    Matrix result(outputCount);
+    if(create_rbf(pattern_dimension,num_weights,outputCount,centers.data(),variances.data(),weights.data(),x.data(),result.data(),expCount,violCount,widthMode)!=0) return {};
+    return result;
+}
 double Rbf::output(Matrix x) {
-    if(!trained || static_cast<int>(x.size())!=pattern_dimension ||
-       num_weights<=0 || centers.empty() || variances.empty() || weights.empty()) return kFailure;
+    Matrix r=classScores(x); if(r.empty()) return kFailure;
+    if(onehot) return nclass[std::max_element(r.begin(),r.end())-r.begin()];
 #ifdef CLASS
-    constexpr int noutput=2;
+    return r[0]>r[1]?0.0:1.0;
 #else
-    constexpr int noutput=1;
-#endif
-    for(double v:x) if(!std::isfinite(v)) return kFailure;
-    double result[noutput]={};
-    if(create_rbf(pattern_dimension,num_weights,noutput,centers.data(),variances.data(),
-                  weights.data(),x.data(),result,expCount,violCount,widthMode)!=0) return kFailure;
-#ifndef CLASS
-    return result[0];
-#else
-    return result[0]>result[1]?0.0:1.0;
+    return r[0];
 #endif
 }
 

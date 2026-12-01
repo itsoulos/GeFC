@@ -1,5 +1,6 @@
 # include <MLMODELS/neural.h>
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <cmath>
 #include <limits>
@@ -74,6 +75,7 @@ void	Neural::setWeights(Matrix x)
 
 double Neural::train1()
 {
+    if(onehot) return trainOneHot(50);
 	for(int i=0;i<xpoint.size();i++) 
 	{
 		int d=mapper->map(origx[i],xpoint[i]);
@@ -162,6 +164,7 @@ void devmarJac(double *p, double *jac, int m, int n, void *data)
 // initialization, random-number sequence, or returned objective.
 double Neural::train2()
 {
+    if(onehot) return trainOneHot(2001);
     const char *env=std::getenv("GEFC_NEURAL_DIAG");
     const bool diag=(env && env[0] && env[0]!='0');
     static unsigned long call=0;
@@ -231,6 +234,7 @@ double Neural::train2()
 
 double Neural::output(Matrix x)
 {
+    if(onehot) { Matrix r=classScores(x); return r.empty()?1e100:nclass[std::max_element(r.begin(),r.end())-r.begin()]; }
 	double arg=0.0,per=0.0;
 	int dimension = pattern_dimension;
 	int nodes=weight.size()/(pattern_dimension+2);
@@ -308,4 +312,42 @@ void	lmderGradient(double *g,double *par,int x,void *fdata)
 
 Neural::~Neural()
 {
+}
+
+// Shared sigmoid hidden layer, linear class scores, mean squared one-hot loss.
+Matrix Neural::classScores(Matrix x) {
+    int d=pattern_dimension, h=num_weights, k=nclass.size(), base=h*(d+1);
+    if(int(x.size())!=d || int(weight.size())!=base+k*(h+1)) return {};
+    Matrix r(k), a(h);
+    for(int j=0;j<h;++j) { double t=weight[j*(d+1)+d]; for(int l=0;l<d;++l) t+=weight[j*(d+1)+l]*scaledFeature(x[l],l); a[j]=sig(t); }
+    for(int c=0;c<k;++c) { int b=base+c*(h+1); r[c]=weight[b+h]; for(int j=0;j<h;++j) r[c]+=weight[b+j]*a[j]; }
+    for(double v:r) if(!std::isfinite(v)) return {};
+    return r;
+}
+double Neural::oneHotObjective(const Matrix &x, Matrix *g) {
+    weight=x; int d=pattern_dimension,h=num_weights,k=nclass.size(),base=h*(d+1);
+    if(k<1 || xpoint.empty() || int(x.size())!=base+k*(h+1)) return 1e100;
+    if(g) g->assign(x.size(),0.0);
+    double loss=0, norm=1.0/(double(xpoint.size())*k); Matrix a(h), delta(h), z(d);
+    for(size_t i=0;i<xpoint.size();++i) {
+        int label=classIndex(ypoint[i]); if(label<0) return 1e100;
+        for(int l=0;l<d;++l) z[l]=scaledFeature(xpoint[i][l],l);
+        for(int j=0;j<h;++j) { double t=x[j*(d+1)+d]; for(int l=0;l<d;++l) t+=x[j*(d+1)+l]*z[l]; a[j]=sig(t); delta[j]=0; }
+        for(int c=0;c<k;++c) { int b=base+c*(h+1); double y=x[b+h]; for(int j=0;j<h;++j) y+=x[b+j]*a[j]; double e=y-(c==label); loss+=e*e*norm;
+            if(g) { double q=2*e*norm; (*g)[b+h]+=q; for(int j=0;j<h;++j) { (*g)[b+j]+=q*a[j]; delta[j]+=q*x[b+j]; } }
+        }
+        if(g) for(int j=0;j<h;++j) { double q=delta[j]*a[j]*(1-a[j]); (*g)[j*(d+1)+d]+=q; for(int l=0;l<d;++l) (*g)[j*(d+1)+l]+=q*z[l]; }
+    }
+    return std::isfinite(loss)?loss:1e100;
+}
+double Neural::funmin(Matrix x) { return onehot?oneHotObjective(x,nullptr):Model::funmin(x); }
+void Neural::granal(Matrix x,Matrix &g) { if(onehot) oneHotObjective(x,&g); else Model::granal(x,g); }
+double Neural::trainOneHot(int iters) {
+    for(size_t i=0;i<xpoint.size();++i) { if(!mapper->map(origx[i],xpoint[i])) return 1e100; for(double v:xpoint[i]) if(!std::isfinite(v)) return 1e100; }
+    if(nclass.empty() || !fitFeatureScaling()) return 1e100;
+    size_t n=size_t(num_weights)*(pattern_dimension+1)+nclass.size()*(num_weights+1);
+    weight.resize(n); setDimension(n); lmargin.assign(n,-10); rmargin.assign(n,10);
+    for(double &v:weight) v=0.1*(2*drand48()-1);
+    MinInfo info{}; info.p=this; info.iters=iters;
+    double result=tolmin(weight,info); return std::isfinite(result)?funmin(weight):1e100;
 }
