@@ -18,6 +18,8 @@ class NNprogram	:public Program
 	private:
 		vector<string> pstring;
 		vector<int>    pgenome;
+        vector<int> prefix;
+        vector<double> errorWeights;
 		int	model_type;
 		int	pattern_dimension;
 		Cprogram *program;
@@ -25,7 +27,9 @@ class NNprogram	:public Program
 		Mapper	 *mapper;
 	public:
 		NNprogram(int type,int pdimension,char *filename);
-		string	printF(vector<int> &genome);
+		void configureStage(int dimension, const vector<int>& fixed, const vector<double>& weights);
+        vector<double> nextErrorWeights(double alpha);
+        string	printF(vector<int> &genome);
 		virtual double 	fitness(vector<int> &genome);
 		Model	*getModel();
 		Mapper	*getMapper();

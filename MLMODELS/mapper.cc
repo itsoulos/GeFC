@@ -25,7 +25,8 @@ void	Mapper::setExpr(vector<string> s)
 {
 	if(parser.size()!=s.size()) 
 	{
-	        parser.resize(s.size());
+	        for(auto *p:parser) delete p;
+            parser.assign(s.size(),nullptr);
 		for(int i=0;i<parser.size();i++) 
 		{
 			delete parser[i];

@@ -76,7 +76,9 @@ class Model :public Problem
 		void	print(char *train,char *itest,char *otest);
 		void	randomizeWeights();
 		double trainClassError();
-		bool featureScores(bool fisher,bool diversity,double &f,double &r);
+		vector<double> errorWeights(double alpha);
+        double weightedClassError(const vector<double>& weights);
+        bool featureScores(bool fisher,bool diversity,double &f,double &r);
         virtual double classificationFitness(const std::string &mode);
 		static double scoreLabels(const std::vector<double> &truth, const std::vector<double> &pred, const std::string &mode);
 		virtual ~Model();

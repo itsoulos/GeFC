@@ -23,8 +23,16 @@ NNprogram::NNprogram(int type,int pdimension,char *filename)
 	pgenome.resize(0);
 }
 
-string	NNprogram::printF(vector<int> &genome)
+void NNprogram::configureStage(int dimension, const vector<int>& fixed, const vector<double>& weights) {
+    pattern_dimension=dimension; prefix=fixed; errorWeights=weights;
+    pstring.resize(dimension); model->setPatternDimension(dimension);
+}
+vector<double> NNprogram::nextErrorWeights(double alpha) {
+    return model->errorWeights(alpha);
+}
+string NNprogram::printF(vector<int> &candidate)
 {
+    vector<int> genome=prefix; genome.insert(genome.end(),candidate.begin(),candidate.end());
 	string ret="";
 	if(pgenome.size()!=genome.size()/pattern_dimension)
 		pgenome.resize(genome.size()/pattern_dimension);
@@ -44,8 +52,9 @@ string	NNprogram::printF(vector<int> &genome)
 	return ret;
 }
 
-double 	NNprogram::fitness(vector<int> &genome)
+double 	NNprogram::fitness(vector<int> &candidate)
 {
+    vector<int> genome=prefix; genome.insert(genome.end(),candidate.begin(),candidate.end());
 	double value=0.0;
 	extern std::string fitness_mode;
 	if(pgenome.size()!=genome.size()/pattern_dimension)
@@ -78,7 +87,7 @@ double 	NNprogram::fitness(vector<int> &genome)
 	if(model_type==MODEL_NEURAL) model->randomizeWeights();
 	value=model->train1();
 	if(std::isfinite(value) && fabs(value)<1e100 && fitness_mode!="legacy")
-		value=model->classificationFitness(base);
+		value=errorWeights.empty()?model->classificationFitness(base):model->weightedClassError(errorWeights);
 	if(isnan(value) || isinf(value)) return -1e+100;
 	if(fabs(value)>=1e+100) return -1e+100;
 	avgvalue+=value;

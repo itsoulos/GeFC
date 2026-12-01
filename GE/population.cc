@@ -447,3 +447,7 @@ Population::~Population()
 	delete[] children;
 	delete[] fitness_array;
 }
+
+void Population::seedGenome(const vector<int>& g) {
+    if(g.size()==static_cast<size_t>(genome_size)) memcpy(genome[0],g.data(),genome_size*sizeof(int));
+}

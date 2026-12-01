@@ -55,6 +55,10 @@ void makeParams()
     fitnessModes << "legacy" << "mse" << "error" << "balanced_error" << "macro_precision"
                  << "macro_recall" << "macro_f1" << "weighted_f1" << "gmean" << "mcc" << "fisher" << "fisher_diversity" << "mse_diversity" << "macro_f1_diversity";
     params.addParam(Parameter("fitness", "legacy", fitnessModes, "Fitness metric for feature evolution"));
+    QStringList fcModes; fcModes << "standard" << "sequential" << "error_guided";
+    params.addParam(Parameter("fc_method","standard",fcModes,"Feature construction strategy"));
+    params.addParam(Parameter("fc_refinement",0,0,1,"Joint refinement stage"));
+    params.addParam(Parameter("fc_error_alpha",1.0,0.0,1000.0,"Weight increment for misclassified training patterns"));
     params.addParam(Parameter("diversity_lambda",0.1,0.0,1000.0,"Feature redundancy penalty"));
     params.addParam(Parameter("eval_rbf_bfgs",0,0,1,"Enable final RBF-BFGS evaluation"));
     params.addParam(Parameter("rbf_bfgs_maxiters",200,1,10000,"BFGS iteration limit"));
@@ -313,6 +317,50 @@ void run()
     }
     int pcount = params.getParam("chromosomes").getValue().toInt();
     int length = params.getParam("length").getValue().toInt();
+    const auto fc=params.getParam("fc_method").getValue();
+    if(fc!="standard") {
+        const bool guided=fc=="error_guided";
+        const bool refine=params.getParam("fc_refinement").getValue().toInt()!=0;
+        const int stages=pattern_dimension+(refine?1:0);
+        const int budget=params.getParam("generations").getValue().toInt();
+        if(budget<stages || (guided && (params.getParam("eval_task").getValue()!="classification" || fitness_mode!="error" || model_type==MODEL_KNN))) {
+            fprintf(stderr,"Invalid staged configuration: error_guided requires classification, error fitness and RBF or neural; generations >= stages\n"); exit(2);
+        }
+        vector<int> fixed;
+        vector<double> weights;
+        int globalGeneration=0;
+        program->getModel()->setNumOfWeights(num_weights);
+        for(int stage=1;stage<=stages;++stage) {
+            const bool joint=stage>pattern_dimension;
+            const int dim=joint?pattern_dimension:stage;
+            program->configureStage(dim,joint?vector<int>{}:fixed,joint?vector<double>{}:weights);
+            pop=new Population(pcount,joint?dim*length:length,program);
+            pop->setSelectionRate(params.getParam("selection_rate").getValue().toDouble());
+            pop->setMutationRate(params.getParam("mutation_rate").getValue().toDouble());
+            if(joint) pop->seedGenome(fixed);
+            const int count=budget/stages+(stage<=budget%stages?1:0);
+            vector<int> best;
+            double bestFitness=-1e100;
+            for(int i=0;i<count;++i) {
+                pop->nextGeneration();
+                auto candidate=pop->getBestGenome();
+                double f=program->fitness(candidate);
+                if(f>bestFitness) {bestFitness=f;best=candidate;}
+                printf("FC_STAGE=%d/%d FEATURES=%d\nGENERATION=%d FITNESS=%.8lg\n",stage,stages,dim,++globalGeneration,bestFitness);
+                fflush(stdout);
+            }
+            if(best.empty() || program->fitness(best)<=-1e100) {fprintf(stderr,"No valid staged genome\n"); exit(2);}
+            printf("PROGRAMS=\n%s",program->printF(best).c_str());
+            if(guided && stage<pattern_dimension) {
+                weights=program->nextErrorWeights(params.getParam("fc_error_alpha").getValue().toDouble());
+                if(weights.empty()) {fprintf(stderr,"Cannot calculate error weights\n");exit(2);}
+            }
+            if(joint) fixed=best; else fixed.insert(fixed.end(),best.begin(),best.end());
+            delete pop; pop=nullptr;
+        }
+        testFeatures(program->getMapper(),pattern_dimension);
+        return;
+    }
     pop=new Population(pcount,pattern_dimension*length,program);
     pop->setSelectionRate(params.getParam("selection_rate").getValue().toDouble());
     pop->setMutationRate(params.getParam("mutation_rate").getValue().toDouble());

@@ -737,3 +737,23 @@ bool Model::featureScores(bool fisher,bool diversity,double &f,double &r) {
     for(size_t i=0;i<origx.size();++i) if(!mapper->map(origx[i],z[i])) return false;
     return FeatureFitness::scores(z,origy,fisher,diversity,f,r);
 }
+
+vector<double> Model::errorWeights(double alpha) {
+    vector<double> result;
+    if(nclass.empty() || xpoint.size()!=ypoint.size()) return result;
+    for(size_t i=0;i<ypoint.size();++i) {
+        double v=output(xpoint[i]);
+        if(!std::isfinite(v) || fabs(v)>=1e100) return {};
+        double label=nclass[0];
+        for(double c:nclass) if(fabs(c-v)<fabs(label-v)) label=c;
+        result.push_back(1.0+alpha*(fabs(label-ypoint[i])>=1e-5));
+    }
+    return result;
+}
+double Model::weightedClassError(const vector<double>& weights) {
+    auto errors=errorWeights(1.0);
+    if(errors.empty() || errors.size()!=weights.size()) return 1e100;
+    double sum=0, total=0;
+    for(size_t i=0;i<weights.size();++i) {sum+=weights[i]*(errors[i]-1.0); total+=weights[i];}
+    return total>0?sum/total:1e100;
+}

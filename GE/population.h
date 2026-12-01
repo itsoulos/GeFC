@@ -40,6 +40,7 @@ class Population
 		double	evaluateBestFitness();
 		vector<int> getBestGenome() const;
 		void	reset();
+        void seedGenome(const vector<int>& g);
 		~Population();
 		
 };
