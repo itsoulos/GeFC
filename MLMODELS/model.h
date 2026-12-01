@@ -78,7 +78,7 @@ class Model :public Problem
 		double trainClassError();
 		virtual double classificationFitness(const std::string &mode);
 		static double scoreLabels(const std::vector<double> &truth, const std::vector<double> &pred, const std::string &mode);
-		~Model();
+		virtual ~Model();
 };
 
 # endif

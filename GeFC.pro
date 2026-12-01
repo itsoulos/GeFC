@@ -73,4 +73,5 @@ HEADERS += \
     MLMODELS/newuoa.h \
     MLMODELS/problem.h \
     MLMODELS/rbf_model.h \
+    MLMODELS/rbf_bfgs.h \
     MLMODELS/rbfsolver.h

@@ -1,0 +1,3 @@
+#include "MLMODELS/rbf_bfgs.h"
+#include <cassert>
+int main(){using namespace rbf_bfgs; V x={-2,-1,0,1,2},y={0,1,2,1,0};for(bool local:{false,true}){V c={-1,1},v={1,1},w={1,1},p=c,g,gg;p.insert(p.end(),w.begin(),w.end());p.push_back(local?0:std::log(2.));if(local)p.push_back(0);double f=objective(p,g,x,y,1,2,1,local,0.01);for(size_t k=0;k<p.size();++k){V a=p,b=p;a[k]+=1e-6;b[k]-=1e-6;double fd=(objective(a,gg,x,y,1,2,1,local,.01)-objective(b,gg,x,y,1,2,1,local,.01))/2e-6;assert(std::abs(fd-g[k])<1e-6);}assert(refine(c,v,w,x,y,1,2,1,local,200,1e-6,.01));V pp=c;pp.insert(pp.end(),w.begin(),w.end());pp.push_back(std::log(local?v[0]:v[0]+v[1]));if(local)pp.push_back(std::log(v[1]));assert(objective(pp,g,x,y,1,2,1,local,.01)<f);}}

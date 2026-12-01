@@ -228,6 +228,7 @@ DIST          = /usr/lib/x86_64-linux-gnu/qt5/mkspecs/features/spec_pre.prf \
 		MLMODELS/newuoa.h \
 		MLMODELS/problem.h \
 		MLMODELS/rbf_model.h \
+		MLMODELS/rbf_bfgs.h \
 		MLMODELS/rbfsolver.h CORE/collection.cc \
 		CORE/dataset.cpp \
 		CORE/parameter.cpp \
@@ -454,7 +455,7 @@ distdir: FORCE
 	@test -d $(DISTDIR) || mkdir -p $(DISTDIR)
 	$(COPY_FILE) --parents $(DIST) $(DISTDIR)/
 	$(COPY_FILE) --parents /usr/lib/x86_64-linux-gnu/qt5/mkspecs/features/data/dummy.cpp $(DISTDIR)/
-	$(COPY_FILE) --parents CORE/collection.h CORE/dataset.h CORE/parameter.h CORE/parameterlist.h GE/cprogram.h GE/doublestack.h GE/fparser.hh GE/fpconfig.hh GE/fptypes.hh GE/grs.h GE/grspopulation.h GE/nnprogram.h GE/population.h GE/program.h GE/rlsprogram.h GE/rule.h GE/symbol.h MLMODELS/Rbf.h MLMODELS/f2c.h MLMODELS/gensolver.h MLMODELS/kmeans.h MLMODELS/knn.h MLMODELS/levmar.h MLMODELS/levmarq.h MLMODELS/mapper.h MLMODELS/matrix_functions.h MLMODELS/model.h MLMODELS/neural.h MLMODELS/newuoa.h MLMODELS/problem.h MLMODELS/rbf_model.h MLMODELS/rbfsolver.h $(DISTDIR)/
+	$(COPY_FILE) --parents CORE/collection.h CORE/dataset.h CORE/parameter.h CORE/parameterlist.h GE/cprogram.h GE/doublestack.h GE/fparser.hh GE/fpconfig.hh GE/fptypes.hh GE/grs.h GE/grspopulation.h GE/nnprogram.h GE/population.h GE/program.h GE/rlsprogram.h GE/rule.h GE/symbol.h MLMODELS/Rbf.h MLMODELS/f2c.h MLMODELS/gensolver.h MLMODELS/kmeans.h MLMODELS/knn.h MLMODELS/levmar.h MLMODELS/levmarq.h MLMODELS/mapper.h MLMODELS/matrix_functions.h MLMODELS/model.h MLMODELS/neural.h MLMODELS/newuoa.h MLMODELS/problem.h MLMODELS/rbf_model.h MLMODELS/rbf_bfgs.h MLMODELS/rbfsolver.h $(DISTDIR)/
 	$(COPY_FILE) --parents CORE/collection.cc CORE/dataset.cpp CORE/parameter.cpp CORE/parameterlist.cpp GE/cprogram.cc GE/doublestack.cc GE/fparser.cc GE/fpoptimizer.cc GE/grs.cc GE/grspopulation.cc GE/nnprogram.cc GE/population.cc GE/program.cc GE/rlsprogram.cc GE/rule.cc GE/symbol.cc MLMODELS/Rbf.cc MLMODELS/gensolver.cc MLMODELS/kmeans.cc MLMODELS/knn.cc MLMODELS/levmarq.cc MLMODELS/mapper.cc MLMODELS/matrix_functions.cc MLMODELS/model.cc MLMODELS/neural.cc MLMODELS/newuoa.cc MLMODELS/problem.cc MLMODELS/rbf_model.cc MLMODELS/rbfsolver.cc MLMODELS/tolmin.cc main.cpp $(DISTDIR)/
 
 
@@ -687,6 +688,7 @@ rbf_model.o: MLMODELS/rbf_model.cc MLMODELS/rbf_model.h \
 		MLMODELS/Rbf.h \
 		MLMODELS/matrix_functions.h \
 		MLMODELS/kmeans.h \
+		MLMODELS/rbf_bfgs.h \
 		MLMODELS/rbfsolver.h
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o rbf_model.o MLMODELS/rbf_model.cc
 

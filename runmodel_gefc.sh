@@ -29,6 +29,10 @@ Options:
   --fitness MODE         legacy,mse,error,balanced_error,macro_precision,macro_recall,
                          macro_f1,weighted_f1,gmean,mcc (default legacy)
   --rbf-width MODE       global or local (default global)
+  --eval-rbf-bfgs MODE    yes or no (default no)
+  --rbf-bfgs-maxiters N   default 200
+  --rbf-bfgs-tol X        default 1e-6
+  --rbf-bfgs-lambda X     default 0
   --eval-runs N          Evaluation repetitions (default 30)
   --eval-weights N       Evaluation hidden units / neighbors (default 10)
   --eval-neural-scale M  none or zscore (default none; final Neural only)
@@ -47,6 +51,7 @@ data_dir="$HOME/Desktop/ERGASIES/FeatureConstruction2/datasets/tenfolding"
 dataset='' train='' test='' folds=1 runs=10 seed=1 results_dir=
 chromosomes=500 generations=500 length=50 features=1 weights=10
 selection_rate=0.1 mutation_rate=0.05 create_model=rbf fitness=legacy rbf_width=global
+eval_rbf_bfgs=no rbf_bfgs_maxiters=200 rbf_bfgs_tol=1e-6 rbf_bfgs_lambda=0
 eval_runs=30 eval_weights=10 eval_neural_scale=none eval_task=classification baseline=yes baseline_only=no
 
 while (($#)); do
@@ -64,6 +69,7 @@ while (($#)); do
     --length) length=$val;; --features) features=$val;; --weights) weights=$val;;
     --selection-rate) selection_rate=$val;; --mutation-rate) mutation_rate=$val;;
     --create-model) create_model=$val;; --fitness) fitness=$val;;
+    --eval-rbf-bfgs) eval_rbf_bfgs=$val;; --rbf-bfgs-maxiters) rbf_bfgs_maxiters=$val;; --rbf-bfgs-tol) rbf_bfgs_tol=$val;; --rbf-bfgs-lambda) rbf_bfgs_lambda=$val;;
     --rbf-width) rbf_width=$val;; --eval-runs) eval_runs=$val;; --eval-weights) eval_weights=$val;; --eval-neural-scale) eval_neural_scale=$val;; --eval-task) eval_task=$val;; --baseline) baseline=$val;; --baseline-only) baseline_only=$val;;
     *) echo "Unknown option: $key" >&2; exit 2 ;;
   esac
@@ -79,6 +85,10 @@ done
 [[ -x $exe ]] || { echo "Executable not found or not executable: $exe" >&2; exit 2; }
 case $create_model in rbf|neural|knn);; *) echo 'Invalid --create-model' >&2; exit 2;; esac
 case $rbf_width in global|local);; *) echo 'Invalid --rbf-width' >&2; exit 2;; esac
+case $eval_rbf_bfgs in yes) bfgs_flag=1;; no) bfgs_flag=0;; *) echo "Invalid --eval-rbf-bfgs" >&2; exit 2;; esac
+[[ $rbf_bfgs_maxiters =~ ^[1-9][0-9]*$ ]] && ((rbf_bfgs_maxiters<=10000)) || exit 2
+for v in "$rbf_bfgs_tol" "$rbf_bfgs_lambda"; do [[ $v =~ ^[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$ ]] || exit 2; done
+awk -v t="$rbf_bfgs_tol" -v l="$rbf_bfgs_lambda" 'BEGIN {exit !(t>=1e-12 && t<=1 && l>=0 && l<=1000)}' || { echo "Invalid BFGS tolerance or lambda" >&2; exit 2; }
 case $baseline in yes|no);; *) echo "Invalid --baseline (yes/no)" >&2; exit 2;; esac
 case $baseline_only in yes|no);; *) echo "Invalid --baseline-only (yes/no)" >&2; exit 2;; esac
 if [[ $baseline_only == yes ]]; then baseline=yes; fi
@@ -131,6 +141,7 @@ if [[ -z $results_dir ]]; then
   results_dir="results/$safe_dataset/$fitness/$rbf_width/$create_model"
   if [[ $eval_neural_scale != none ]]; then results_dir="${results_dir}/neural_${eval_neural_scale}"; fi
   if [[ $eval_task == regression ]]; then results_dir="${results_dir}/regression"; fi
+  if [[ $eval_rbf_bfgs == yes ]]; then results_dir="${results_dir}/rbf_bfgs"; fi
   if [[ $baseline_only == yes ]]; then results_dir="${results_dir}/baseline_only"; fi
 fi
 if [[ -e $results_dir/index.tsv ]]; then
@@ -149,6 +160,7 @@ index="$results_dir/index.tsv"
 # Store the experiment configuration alongside the index for auditability.
 printf 'dataset=%s\nfitness=%s\nrbf_width=%s\ncreate_model=%s\nfolds=%s\nruns=%s\nfeatures=%s\nchromosomes=%s\ngenerations=%s\neval_neural_scale=%s\nbaseline=%s\nbaseline_only=%s\neval_task=%s\n' \
   "${dataset:-custom}" "$fitness" "$rbf_width" "$create_model" "$folds" "$runs" "$features" "$chromosomes" "$generations" "$eval_neural_scale" "$baseline" "$baseline_only" "$eval_task" > "$results_dir/config.txt"
+printf 'eval_rbf_bfgs=%s\nrbf_bfgs_maxiters=%s\nrbf_bfgs_tol=%s\nrbf_bfgs_lambda=%s\n' "$eval_rbf_bfgs" "$rbf_bfgs_maxiters" "$rbf_bfgs_tol" "$rbf_bfgs_lambda" >> "$results_dir/config.txt"
 printf 'dataset\tfold\trun\tseed\tfitness\tcreate_model\trbf_width\tstatus\tlog\truns_tsv\tsummary_tsv\tconfusion_tsv\n' > "$index"
 failed=0
 for ((fi=0;fi<${#trains[@]};fi++)); do
@@ -162,7 +174,7 @@ for ((fi=0;fi<${#trains[@]};fi++)); do
       "--data_dir=/" \
       "--train_file=${trains[fi]}" "--test_file=${tests[fi]}" \
       "--baseline_only=1" \
-      "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
+      "--eval_rbf_bfgs=$bfgs_flag" "--rbf_bfgs_maxiters=$rbf_bfgs_maxiters" "--rbf_bfgs_tol=$rbf_bfgs_tol" "--rbf_bfgs_lambda=$rbf_bfgs_lambda" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
       "--eval_neural_scale=$eval_neural_scale" \
       "--eval_task=$eval_task" "--rbf-width=$rbf_width" \
       "--eval_prefix=$baseprefix" >"$basefolder/gefc.log" 2>&1; then
@@ -187,7 +199,7 @@ for ((fi=0;fi<${#trains[@]};fi++)); do
       "--selection_rate=$selection_rate" "--mutation_rate=$mutation_rate" \
       "--create_model=$create_model" "--fitness=$fitness" \
       "--rbf-width=$rbf_width" "--seed=$current_seed" \
-      "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
+      "--eval_rbf_bfgs=$bfgs_flag" "--rbf_bfgs_maxiters=$rbf_bfgs_maxiters" "--rbf_bfgs_tol=$rbf_bfgs_tol" "--rbf_bfgs_lambda=$rbf_bfgs_lambda" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
       "--eval_neural_scale=$eval_neural_scale" \
       "--eval_task=$eval_task" \
       "--eval_prefix=$prefix" >"$log" 2>&1; then

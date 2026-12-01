@@ -1,4 +1,5 @@
 #include <MLMODELS/rbf_model.h>
+#include "rbf_bfgs.h"
 #include <MLMODELS/rbfsolver.h>
 #include <algorithm>
 #include <cmath>
@@ -70,9 +71,11 @@ double Rbf::train1() {
         if(train_rbf(pattern_dimension,num_weights,noutput,static_cast<int>(xpoint.size()),
                      centers.data(),variances.data(),weights.data(),input.data(),targets.data(),widthMode)!=0)
             return kFailure;
+        if(bfgs && !rbf_bfgs::refine(centers,variances,weights,input,targets,pattern_dimension,num_weights,noutput,widthMode==RbfWidthMode::Local,bfgsIters,bfgsTol,bfgsLambda)) return std::numeric_limits<double>::quiet_NaN();
         expCount=violCount=0;
         for(int i=0;i<num_weights*noutput;++i) weight[i]=weights[i];
         trained=true;
+        if(bfgs) { double loss=0; for(size_t i=0;i<xpoint.size();++i) { double e=output(xpoint[i])-ypoint[i]; loss+=e*e; } return std::isfinite(loss)?loss:kFailure; }
 #ifdef CLASS
         double loss=0.0;
         for(size_t i=0;i<xpoint.size();++i) {

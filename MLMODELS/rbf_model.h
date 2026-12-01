@@ -9,11 +9,13 @@ private:
     std::vector<double> input, centers, variances, weights;
     int expCount=0, violCount=0;
     bool trained=false;
+    bool bfgs=false; int bfgsIters=200; double bfgsTol=1e-6,bfgsLambda=0;
     RbfWidthMode widthMode=RbfWidthMode::Global;
     bool prepareBuffers(int hidden, int outputs);
     bool preparePatterns(std::vector<double>& targets, int outputs);
 public:
     explicit Rbf(Mapper *m);
+    void enableBfgs(int iters,double tol,double lambda) { bfgs=true; bfgsIters=iters; bfgsTol=tol; bfgsLambda=lambda; }
     void setWidthMode(RbfWidthMode mode) { if (widthMode != mode) { widthMode=mode; trained=false; } }
     RbfWidthMode getWidthMode() const { return widthMode; }
     double setWeightValuesFromPattern(double *pattern, int size);

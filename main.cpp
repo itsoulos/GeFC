@@ -54,6 +54,10 @@ void makeParams()
     fitnessModes << "legacy" << "mse" << "error" << "balanced_error" << "macro_precision"
                  << "macro_recall" << "macro_f1" << "weighted_f1" << "gmean" << "mcc";
     params.addParam(Parameter("fitness", "legacy", fitnessModes, "Fitness metric for feature evolution"));
+    params.addParam(Parameter("eval_rbf_bfgs",0,0,1,"Enable final RBF-BFGS evaluation"));
+    params.addParam(Parameter("rbf_bfgs_maxiters",200,1,10000,"BFGS iteration limit"));
+    params.addParam(Parameter("rbf_bfgs_tol",1e-6,1e-12,1.0,"BFGS gradient tolerance"));
+    params.addParam(Parameter("rbf_bfgs_lambda",0.0,0.0,1000.0,"BFGS output weight penalty"));
     params.addParam(Parameter("eval_runs",30,1,1000,"Evaluation repetitions per classifier"));
     params.addParam(Parameter("eval_weights",10,1,1000,"Hidden units (MLP/RBF) or neighbors (KNN)"));
     QStringList neuralScaleModes;
@@ -191,21 +195,22 @@ void testFeatures(Mapper *evaluationMapper,int evaluationDimension)
     } else fprintf(fr,"classifier\trun\tseed\taccuracy\tclass_error\tmacro_precision\tmacro_recall\tmacro_f1\tweighted_precision\tweighted_recall\tweighted_f1\n");
     fprintf(fs,"classifier\tmetric\tmean\tstddev\tvalid_runs\n");
     fprintf(fc,"classifier\trun\ttrue_class\tpredicted_class\tcount\n");
-    const char *names[]={"neural","rbf","knn"};
+    const char *names[]={"neural","rbf","knn","rbf_bfgs"};
     const char *classificationMetrics[]={"accuracy","class_error","macro_precision","macro_recall","macro_f1","weighted_precision","weighted_recall","weighted_f1"};
     const char *regressionMetrics[]={"mse","rmse","mae","r2"};
     const char **metrics=regression ? regressionMetrics : classificationMetrics;
     const int metricCount=regression ? 4 : 8;
-    for(int modelIndex=0;modelIndex<3;++modelIndex) {
+    for(int modelIndex=0;modelIndex<(params.getParam("eval_rbf_bfgs").getValue().toInt()?4:3);++modelIndex) {
         Model *model=nullptr;
         if(modelIndex==0) {
             Neural *neural=new Neural(evaluationMapper);
             neural->setFeatureScaling(params.getParam("eval_neural_scale").getValue()=="zscore");
             model=neural;
         }
-        else if(modelIndex==1) {
+        else if(modelIndex==1 || modelIndex==3) {
             Rbf *rbf=new Rbf(evaluationMapper);
             rbf->setWidthMode(params.getParam("rbf_width").getValue()=="local" ? RbfWidthMode::Local : RbfWidthMode::Global);
+            if(modelIndex==3) rbf->enableBfgs(params.getParam("rbf_bfgs_maxiters").getValue().toInt(),params.getParam("rbf_bfgs_tol").getValue().toDouble(),params.getParam("rbf_bfgs_lambda").getValue().toDouble());
             model=rbf;
         } else model=new KNN(evaluationMapper);
         model->readPatterns(train_file);
@@ -223,7 +228,7 @@ void testFeatures(Mapper *evaluationMapper,int evaluationDimension)
             // Reuse the same seeds for all classifiers. KNN is deterministic.
             srand48(i);
             const double trainResult=model->train2();
-            if(!std::isfinite(trainResult)) {
+            if(!std::isfinite(trainResult) || trainResult>=1e100) {
                 fprintf(stderr,"Warning: %s run %d returned non-finite train result\n",names[modelIndex],i);
                 continue;
             }
