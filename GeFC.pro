@@ -42,6 +42,7 @@ SOURCES += \
         main.cpp
 
 HEADERS += \
+    GE/featurefitness.h \
     CORE/collection.h \
     CORE/dataset.h \
     CORE/parameter.h \

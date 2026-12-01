@@ -59,7 +59,15 @@ double 	NNprogram::fitness(vector<int> &genome)
 		if(redo>=REDO_MAX) return -1e+100;
 	}
 	mapper->setExpr(pstring);
-	int iters;
+	extern double diversity_lambda;
+    const bool fisher=fitness_mode=="fisher" || fitness_mode=="fisher_diversity";
+    const bool diversity=fitness_mode=="fisher_diversity" || fitness_mode=="mse_diversity" || fitness_mode=="macro_f1_diversity";
+    double f=0,r=0;
+    model->setPatternDimension(pattern_dimension);
+    if((fisher || diversity) && !model->featureScores(fisher,diversity,f,r)) return -1e100;
+    if(fisher) return -(f+diversity_lambda*r);
+    const std::string base=fitness_mode=="mse_diversity"?"mse":fitness_mode=="macro_f1_diversity"?"macro_f1":fitness_mode;
+    int iters;
 	double avgvalue=0.0;
 	extern int random_seed;
 	const int maxiters=1;
@@ -70,12 +78,12 @@ double 	NNprogram::fitness(vector<int> &genome)
 	if(model_type==MODEL_NEURAL) model->randomizeWeights();
 	value=model->train1();
 	if(std::isfinite(value) && fabs(value)<1e100 && fitness_mode!="legacy")
-		value=model->classificationFitness(fitness_mode);
+		value=model->classificationFitness(base);
 	if(isnan(value) || isinf(value)) return -1e+100;
 	if(fabs(value)>=1e+100) return -1e+100;
 	avgvalue+=value;
 	}
-	return -avgvalue/maxiters;
+	return -(avgvalue/maxiters+diversity_lambda*r);
 	return -value;
 }
 

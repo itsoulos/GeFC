@@ -16,6 +16,7 @@
 using namespace std;
 int random_seed=1;
 std::string fitness_mode="legacy";
+double diversity_lambda=0.1;
 
 ParameterList   params;
 Population      *pop;
@@ -52,8 +53,9 @@ void makeParams()
     params.addParam(Parameter("rbf_width", "global", widthModes, "Gaussian width mode for RBF: global or local"));
     QStringList fitnessModes;
     fitnessModes << "legacy" << "mse" << "error" << "balanced_error" << "macro_precision"
-                 << "macro_recall" << "macro_f1" << "weighted_f1" << "gmean" << "mcc";
+                 << "macro_recall" << "macro_f1" << "weighted_f1" << "gmean" << "mcc" << "fisher" << "fisher_diversity" << "mse_diversity" << "macro_f1_diversity";
     params.addParam(Parameter("fitness", "legacy", fitnessModes, "Fitness metric for feature evolution"));
+    params.addParam(Parameter("diversity_lambda",0.1,0.0,1000.0,"Feature redundancy penalty"));
     params.addParam(Parameter("eval_rbf_bfgs",0,0,1,"Enable final RBF-BFGS evaluation"));
     params.addParam(Parameter("rbf_bfgs_maxiters",200,1,10000,"BFGS iteration limit"));
     params.addParam(Parameter("rbf_bfgs_tol",1e-6,1e-12,1.0,"BFGS gradient tolerance"));
@@ -286,6 +288,8 @@ void run()
     else
         model_type=MODEL_KNN;
     fitness_mode = params.getParam("fitness").getValue().toStdString();
+    diversity_lambda=params.getParam("diversity_lambda").getValue().toDouble();
+    if(params.getParam("eval_task").getValue()=="regression" && (fitness_mode=="fisher" || fitness_mode=="fisher_diversity" || fitness_mode=="macro_f1_diversity")) { fprintf(stderr,"Classification-only fitness\n"); exit(2); }
     printf("FITNESS MODE = %s\n", fitness_mode.c_str());
     random_seed = params.getParam("seed").getValue().toInt();
     num_weights = params.getParam("weights").getValue().toInt();
@@ -327,9 +331,7 @@ void run()
         printf("GENERATION=%d FITNESS=%.8lg\nPROGRAMS=\n%s",
                    i,pop->getBestFitness(),s.c_str());
         program->fitness(genome);
-        printf("TEST  ERROR = %.8lg \n",program->getModel()->testError(test_file));
-        double precision=0.0,recall=0.0;
-        printf("CLASS ERROR = %.8lg%%\n",100.0 *program->getModel()->classTestError(test_file,precision,recall));
+        // Holdout data is evaluated only after evolution.
         if(fabs(pop->getBestFitness())<1e-7) break;
     }
 

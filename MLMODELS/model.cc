@@ -1,3 +1,4 @@
+#include <GE/featurefitness.h>
 #include <numeric>
 #include <cmath>
 #include <vector>
@@ -729,4 +730,10 @@ double Model::classificationFitness(const std::string &mode)
         pred.push_back(output(xpoint[i]));
     }
     return scoreLabels(truth,pred,mode);
+}
+
+bool Model::featureScores(bool fisher,bool diversity,double &f,double &r) {
+    FeatureFitness::Rows z(origx.size(), Matrix(pattern_dimension));
+    for(size_t i=0;i<origx.size();++i) if(!mapper->map(origx[i],z[i])) return false;
+    return FeatureFitness::scores(z,origy,fisher,diversity,f,r);
 }
