@@ -9,6 +9,8 @@ private:
     std::vector<double> input, centers, variances, weights;
     int expCount=0, violCount=0;
     bool trained=false;
+    bool featureScaling=false;
+    Matrix featureMean, featureScale;
     int outputCount=1;
     Matrix classScores(Matrix x) override;
     bool bfgs=false; int bfgsIters=200; double bfgsTol=1e-6,bfgsLambda=0;
@@ -17,6 +19,7 @@ private:
     bool preparePatterns(std::vector<double>& targets, int outputs);
 public:
     explicit Rbf(Mapper *m);
+    void setFeatureScaling(bool enabled) { featureScaling=enabled; trained=false; }
     void enableBfgs(int iters,double tol,double lambda) { bfgs=true; bfgsIters=iters; bfgsTol=tol; bfgsLambda=lambda; }
     void setWidthMode(RbfWidthMode mode) { if (widthMode != mode) { widthMode=mode; trained=false; } }
     RbfWidthMode getWidthMode() const { return widthMode; }

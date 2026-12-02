@@ -51,6 +51,30 @@ bool Rbf::preparePatterns(std::vector<double>& targets,int outputs) {
             targets[2*i+1]=ypoint[i]>0?1.0:0.0;
         }
     }
+    // Keep xpoint in mapped, unscaled coordinates: all Model evaluation
+    // paths call classScores/output, which apply the fitted transform once.
+    featureMean.clear(); featureScale.clear();
+    if(featureScaling) {
+        featureMean.resize(pattern_dimension);
+        featureScale.resize(pattern_dimension);
+        const size_t d=static_cast<size_t>(pattern_dimension);
+        for(size_t j=0;j<d;++j) {
+            long double mean=0, m2=0;
+            for(size_t i=0;i<n;++i) {
+                const long double v=input[i*d+j];
+                const long double delta=v-mean;
+                mean+=delta/(i+1);
+                m2+=delta*(v-mean);
+            }
+            featureMean[j]=static_cast<double>(mean);
+            const double sd=static_cast<double>(std::sqrt(std::max(0.0L,m2/n)));
+            featureScale[j]=sd>0 ? sd : 1.0;
+            for(size_t i=0;i<n;++i) {
+                input[i*d+j]=(input[i*d+j]-featureMean[j])/featureScale[j];
+                if(!std::isfinite(input[i*d+j])) return false;
+            }
+        }
+    }
     return true;
 }
 
@@ -137,6 +161,13 @@ double Rbf::train2() { return train1(); }
 Matrix Rbf::classScores(Matrix x) {
     if(!trained || int(x.size())!=pattern_dimension || num_weights<=0 || centers.empty() || variances.empty() || weights.empty()) return {};
     for(double v:x) if(!std::isfinite(v)) return {};
+    if(featureScaling) {
+        if(featureMean.size()!=x.size() || featureScale.size()!=x.size()) return {};
+        for(size_t j=0;j<x.size();++j) {
+            x[j]=(x[j]-featureMean[j])/featureScale[j];
+            if(!std::isfinite(x[j])) return {};
+        }
+    }
     Matrix result(outputCount);
     if(create_rbf(pattern_dimension,num_weights,outputCount,centers.data(),variances.data(),weights.data(),x.data(),result.data(),expCount,violCount,widthMode)!=0) return {};
     return result;

@@ -33,6 +33,7 @@ Options:
   --fc-refinement MODE   yes/no (default no)
   --fc-error-alpha X     Error weight increment (default 1.0)
   --diversity-lambda X   Redundancy penalty (default 0.1)
+  --fc-rbf-scale MODE    none or zscore (default none; GE RBF only)
   --rbf-width MODE       global or local (default global)
   --eval-rbf-bfgs MODE    yes or no (default no)
   --rbf-bfgs-maxiters N   default 200
@@ -61,6 +62,7 @@ fc_method=standard fc_refinement=no fc_error_alpha=1.0
 diversity_lambda=0.1
 eval_rbf_bfgs=no rbf_bfgs_maxiters=200 rbf_bfgs_tol=1e-6 rbf_bfgs_lambda=0
 class_encoding=scalar
+fc_rbf_scale=none
 eval_runs=30 eval_weights=10 eval_neural_scale=none eval_task=classification baseline=yes baseline_only=no
 
 while (($#)); do
@@ -80,6 +82,7 @@ while (($#)); do
     --fc-method) fc_method=$val;; --fc-refinement) fc_refinement=$val;; --fc-error-alpha) fc_error_alpha=$val;;
     --diversity-lambda) diversity_lambda=$val;; --create-model) create_model=$val;; --fitness) fitness=$val;;
     --eval-rbf-bfgs) eval_rbf_bfgs=$val;; --rbf-bfgs-maxiters) rbf_bfgs_maxiters=$val;; --rbf-bfgs-tol) rbf_bfgs_tol=$val;; --rbf-bfgs-lambda) rbf_bfgs_lambda=$val;;
+    --fc-rbf-scale) fc_rbf_scale=$val;;
     --rbf-width) rbf_width=$val;; --class-encoding) class_encoding=$val;; --eval-runs) eval_runs=$val;; --eval-weights) eval_weights=$val;; --eval-neural-scale) eval_neural_scale=$val;; --eval-task) eval_task=$val;; --baseline) baseline=$val;; --baseline-only) baseline_only=$val;;
     *) echo "Unknown option: $key" >&2; exit 2 ;;
   esac
@@ -94,6 +97,8 @@ done
 [[ -z $dataset || ( -z $train && -z $test ) ]] || { echo 'Use either --dataset or --train/--test' >&2; exit 2; }
 [[ -x $exe ]] || { echo "Executable not found or not executable: $exe" >&2; exit 2; }
 case $create_model in rbf|neural|knn);; *) echo 'Invalid --create-model' >&2; exit 2;; esac
+case $fc_rbf_scale in none|zscore);; *) echo "Invalid --fc-rbf-scale" >&2; exit 2;; esac
+if [[ $fc_rbf_scale == zscore && $create_model != rbf ]]; then echo "--fc-rbf-scale zscore requires --create-model rbf" >&2; exit 2; fi
 case $rbf_width in global|local);; *) echo 'Invalid --rbf-width' >&2; exit 2;; esac
 case $eval_rbf_bfgs in yes) bfgs_flag=1;; no) bfgs_flag=0;; *) echo "Invalid --eval-rbf-bfgs" >&2; exit 2;; esac
 [[ $rbf_bfgs_maxiters =~ ^[1-9][0-9]*$ ]] && ((rbf_bfgs_maxiters<=10000)) || exit 2
@@ -159,6 +164,7 @@ if [[ -z $results_dir ]]; then
   safe_dataset=${dataset:-custom}
   [[ $safe_dataset =~ ^[A-Za-z0-9_.-]+$ && $safe_dataset != . && $safe_dataset != .. ]] || { echo 'Invalid dataset name for results path' >&2; exit 2; }
   results_dir="results/$safe_dataset/$fitness/$rbf_width/$create_model"
+  if [[ $fc_rbf_scale != none ]]; then results_dir="${results_dir}/fc_rbf_${fc_rbf_scale}"; fi
   if [[ $eval_neural_scale != none ]]; then results_dir="${results_dir}/neural_${eval_neural_scale}"; fi
   if [[ $eval_task == regression ]]; then results_dir="${results_dir}/regression"; fi
   if [[ $eval_rbf_bfgs == yes ]]; then results_dir="${results_dir}/rbf_bfgs"; fi
@@ -182,6 +188,7 @@ index="$results_dir/index.tsv"
 # Store the experiment configuration alongside the index for auditability.
 printf 'dataset=%s\nfitness=%s\nrbf_width=%s\ncreate_model=%s\nfolds=%s\nruns=%s\nfeatures=%s\nchromosomes=%s\ngenerations=%s\neval_neural_scale=%s\nbaseline=%s\nbaseline_only=%s\neval_task=%s\n' \
   "${dataset:-custom}" "$fitness" "$rbf_width" "$create_model" "$folds" "$runs" "$features" "$chromosomes" "$generations" "$eval_neural_scale" "$baseline" "$baseline_only" "$eval_task" > "$results_dir/config.txt"
+printf 'fc_rbf_scale=%s\n' "$fc_rbf_scale" >> "$results_dir/config.txt"
 printf 'class_encoding=%s\neval_weights=%s\nweights=%s\n' "$class_encoding" "$eval_weights" "$weights" >> "$results_dir/config.txt"
 printf 'fc_method=%s\nfc_refinement=%s\nfc_error_alpha=%s\n' "$fc_method" "$fc_refinement" "$fc_error_alpha" >> "$results_dir/config.txt"
 printf 'diversity_lambda=%s\n' "$diversity_lambda" >> "$results_dir/config.txt"
@@ -223,7 +230,7 @@ for ((fi=0;fi<${#trains[@]};fi++)); do
       "--length=$length" "--features=$features" "--weights=$weights" \
       "--selection_rate=$selection_rate" "--mutation_rate=$mutation_rate" \
       "--fc_method=$fc_method" "--fc_refinement=$fc_refinement_int" "--fc_error_alpha=$fc_error_alpha" "--create_model=$create_model" "--fitness=$fitness" "--diversity_lambda=$diversity_lambda" \
-      "--rbf-width=$rbf_width" "--seed=$current_seed" \
+      "--rbf-width=$rbf_width" "--fc_rbf_scale=$fc_rbf_scale" "--seed=$current_seed" \
       "--class_encoding=$class_encoding" "--eval_rbf_bfgs=$bfgs_flag" "--rbf_bfgs_maxiters=$rbf_bfgs_maxiters" "--rbf_bfgs_tol=$rbf_bfgs_tol" "--rbf_bfgs_lambda=$rbf_bfgs_lambda" "--eval_runs=$eval_runs" "--eval_weights=$eval_weights" \
       "--eval_neural_scale=$eval_neural_scale" \
       "--eval_task=$eval_task" \

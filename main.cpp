@@ -73,6 +73,8 @@ void makeParams()
     neuralScaleModes << "none" << "zscore";
     params.addParam(Parameter("eval_neural_scale","none",neuralScaleModes,
         "Scale constructed features for final Neural evaluation only (training-fold statistics)"));
+    params.addParam(Parameter("fc_rbf_scale","none",neuralScaleModes,
+        "Scale mapped features for RBF construction fitness only"));
     QStringList evalTaskModes;
     evalTaskModes << "classification" << "regression";
     params.addParam(Parameter("eval_task","classification",evalTaskModes,
@@ -316,6 +318,7 @@ void run()
     program = new NNprogram(model_type,pattern_dimension,train_file);
     if (model_type == MODEL_RBF) {
         Rbf *rbfModel = dynamic_cast<Rbf*>(program->getModel());
+        if (rbfModel) rbfModel->setFeatureScaling(params.getParam("fc_rbf_scale").getValue()=="zscore");
         if (rbfModel) rbfModel->setWidthMode(
             params.getParam("rbf_width").getValue()=="local" ? RbfWidthMode::Local : RbfWidthMode::Global);
     }
